@@ -185,12 +185,21 @@ textarea{resize:vertical;min-height:64px}
 textarea:focus{outline:2px solid var(--ana);border-color:transparent}
 .c-bilgi{font-size:13px;color:#4b5563;margin-top:3px}
 .resim-alan{display:flex;align-items:center;gap:12px;margin-top:4px}
-.resim-kutu{width:76px;height:76px;border-radius:16px;background:#eef2f4;border:1.5px dashed #c5cfd6;display:flex;align-items:center;justify-content:center;font-size:30px;color:#9aa6af;overflow:hidden;flex:none}
+.resim-kutu{width:60px;height:60px;border-radius:16px;background:#eef2f4;border:1.5px dashed #c5cfd6;display:flex;align-items:center;justify-content:center;font-size:30px;color:#9aa6af;overflow:hidden;flex:none}
 .resim-kutu.yuvarlak{border-radius:50%}
 .resim-kutu img{width:100%;height:100%;object-fit:cover}
 .resim-kutu.logo img{object-fit:contain;background:#fff}
-.resim-dugme{display:flex;flex-direction:column;gap:6px;flex:1}
-.resim-dugme .btn{margin:0;padding:8px 10px;font-size:14px}
+.resim-dugme{display:flex;flex-wrap:wrap;gap:6px;flex:1;align-items:center}
+.resim-dugme .btn{margin:0;padding:8px 10px;font-size:14px;flex:1;white-space:nowrap}
+.resim-dugme .baglanti{flex-basis:100%;text-align:left;font-size:13px;padding:0}
+.sik label{margin:8px 0 3px;font-size:12px}
+.sik input,.sik select{padding:9px 11px}
+.sik textarea{padding:9px 11px;min-height:44px}
+.sik .cipler{margin:0}
+.sik .resim-alan{margin-top:2px}
+.devir-satir{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.kaydet-cubuk{margin-top:14px}
+.kaydet-cubuk .btn{flex:1}
 .avatar{width:42px;height:42px;border-radius:50%;flex:none;background:#e0f2f1;color:var(--ana);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .avatar.kare{border-radius:11px;background:#f1f5f9;font-size:20px}
@@ -252,8 +261,8 @@ textarea:focus{outline:2px solid var(--ana);border-color:transparent}
 .dugmeler.bes .islem{padding:10px 2px;font-size:12px;border-radius:14px;line-height:1.15;text-align:center}
 .dugmeler.bes .islem span{font-size:19px}
 .hosgeldin{text-align:center;margin:6px 0 4px}
-.hosgeldin img{width:64px;height:64px;border-radius:17px;box-shadow:0 8px 20px rgba(15,118,110,.25)}
-.hosgeldin h2{margin:10px 0 4px;font-size:22px}
+.hosgeldin img{width:48px;height:48px;border-radius:17px;box-shadow:0 8px 20px rgba(15,118,110,.25)}
+.hosgeldin h2{margin:6px 0 2px;font-size:20px}
 .hatirlat{display:flex;align-items:center;gap:10px;background:#fff7e6;border:1px solid #f5c26b;border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px;cursor:pointer}
 .ana-ust{align-items:flex-start}
 .imza{display:flex;align-items:center;gap:8px;text-align:right;margin-top:2px}
@@ -458,7 +467,7 @@ let rf = null, rfTur = '';
 function resimAlan(baslik, tur){
   rfTur = tur;
   return `<label>${baslik} · isteğe bağlı</label><div class="resim-alan"><div class="resim-kutu ${tur}" id="resimKutu"></div>
-    <div class="resim-dugme"><button class="btn ikincil" onclick="$('resimKamera').click()">📷 Fotoğraf çek</button><button class="btn ikincil" onclick="$('resimGaleri').click()">🖼 Galeriden</button>
+    <div class="resim-dugme"><button class="btn ikincil" onclick="$('resimKamera').click()">📷 Çek</button><button class="btn ikincil" onclick="$('resimGaleri').click()">🖼 Galeri</button>
     <button class="baglanti" id="resimSil" onclick="rf=null;resimCiz()">Resmi kaldır</button></div></div>`;
 }
 function resimCiz(){
@@ -705,19 +714,19 @@ function cariListe(){
 }
 function cariForm(cid){
   const c = cid ? cariBul(cid) : null;
-  sayfaAc(`${sayfaUst(c ? 'Cariyi düzenle' : 'Yeni cari')}
+  sayfaAc(`${sayfaUst(c ? 'Cariyi düzenle' : 'Yeni cari')}<div class="sik">
     ${resimAlan('Resim', 'yuvarlak')}
     <label>Ad / Ünvan</label><input id="f_ad" value="${esc(c?.ad)}" placeholder="Örn. Yılmaz İnşaat">
-    <label>Telefon</label><input id="f_tel" type="tel" value="${esc(c?.tel)}" placeholder="05xx xxx xx xx">
+    <div class="iki"><div><label>Telefon</label><input id="f_tel" type="tel" value="${esc(c?.tel)}" placeholder="05xx xxx xx xx"></div>
+    <div><label>Not</label><input id="f_not" value="${esc(c?.not)}" placeholder="İsteğe bağlı"></div></div>
     <label>Adres</label><textarea id="f_adres" rows="2" placeholder="Mahalle, cadde, no, ilçe / il">${esc(c?.adres)}</textarea>
     <div class="iki"><div><label>Vergi dairesi</label><input id="f_vd" value="${esc(c?.vd)}" placeholder="Örn. Kartal"></div>
     <div><label>Vergi no / TC no</label><input id="f_vkn" inputmode="numeric" value="${esc(c?.vkn)}" placeholder="10 ya da 11 hane"></div></div>
-    <label>Not</label><input id="f_not" value="${esc(c?.not)}" placeholder="İsteğe bağlı">
     ${c ? '' : `<label>Devreden bakiye (varsa)</label>
-      <input id="f_devir" inputmode="decimal" placeholder="0,00">
-      <div class="cipler" id="f_devyon" style="margin-top:8px"><button class="cip aktif" onclick="cipSec(this)">Bize borçlu</button><button class="cip" onclick="cipSec(this)">Biz borçluyuz</button></div>`}
-    <button class="btn tam" onclick="cariKaydet('${cid||''}')">Kaydet</button>
-    ${c ? `<button class="btn tehlike tam" onclick="cariSil('${c.id}')">Cariyi sil</button>` : ''}`);
+      <div class="devir-satir"><input id="f_devir" inputmode="decimal" placeholder="0,00">
+      <div class="cipler" id="f_devyon"><button class="cip aktif" onclick="cipSec(this)">Bize borçlu</button><button class="cip" onclick="cipSec(this)">Biz borçluyuz</button></div></div>`}
+    ${c ? `<button class="btn tehlike tam" onclick="cariSil('${c.id}')">Cariyi sil</button>` : ''}</div>
+    <div class="alt-cubuk kaydet-cubuk"><button class="btn" onclick="cariKaydet('${cid||''}')">Kaydet</button></div>`);
   rf = c?.resim || null; resimCiz();
   setTimeout(() => !c && $('f_ad')?.focus(), 60);
 }
@@ -1213,7 +1222,7 @@ function stokListe(){
 }
 function stokForm(sid, yeniBarkod){
   const s = sid ? stokBul(sid) : null;
-  sayfaAc(`${sayfaUst(s ? 'Ürünü düzenle' : 'Yeni ürün')}
+  sayfaAc(`${sayfaUst(s ? 'Ürünü düzenle' : 'Yeni ürün')}<div class="sik">
     ${resimAlan('Ürün resmi', '')}
     <label>Ürün adı</label><input id="f_ad" value="${esc(s?.ad)}" placeholder="Örn. OSB 11 mm">
     <label>Barkod · isteğe bağlı</label><div class="ad-satir"><input id="f_barkod" inputmode="numeric" value="${esc(s?.barkod || yeniBarkod || '')}" placeholder="Okutun ya da yazın"><button class="barkod-d" onclick="barkodAc('stok')" aria-label="Barkod okut">📷</button></div>
@@ -1222,8 +1231,8 @@ function stokForm(sid, yeniBarkod){
     <div><label>Satış fiyatı (₺)</label><input id="f_satis" inputmode="decimal" value="${sayiYaz(s?.satis)}" placeholder="0,00"></div></div>
     <label>Açılış miktarı (eldeki stok)</label><input id="f_acilis" inputmode="decimal" value="${sayiYaz(s?.acilis)}" placeholder="0">
     ${s ? `<div class="kucuk" style="margin-top:8px">Şu anki stok: <b>${sayiYaz(stokMiktar(s.id)) || 0} ${esc(s.birim)}</b></div>` : ''}
-    <button class="btn tam" onclick="stokKaydet('${sid||''}')">Kaydet</button>
-    ${s ? `<button class="btn tehlike tam" onclick="stokSil('${s.id}')">Ürünü sil</button>` : ''}`);
+    ${s ? `<button class="btn tehlike tam" onclick="stokSil('${s.id}')">Ürünü sil</button>` : ''}</div>
+    <div class="alt-cubuk kaydet-cubuk"><button class="btn" onclick="stokKaydet('${sid||''}')">Kaydet</button></div>`);
   rf = s?.resim || null; resimCiz();
   setTimeout(() => !s && $('f_ad')?.focus(), 60);
 }
@@ -1285,7 +1294,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.13<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.14<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;
@@ -1332,16 +1341,15 @@ async function firmaKaydet(ilk){
 function firmaForm(){
   sayfaAc(`${sayfaUst('İşletme bilgileri')}
     <div class="kucuk">Fatura, makbuz ve ekstrelerin üstünde bu bilgiler yazar.</div>
-    ${firmaAlanlari(db.firma || {})}
-    <button class="btn tam" onclick="firmaKaydet()">Kaydet</button>`);
+    <div class="sik">${firmaAlanlari(db.firma || {})}</div>
+    <div class="alt-cubuk kaydet-cubuk"><button class="btn" onclick="firmaKaydet()">Kaydet</button></div>`);
 }
 // İlk açılışta bir kez: programı kullanan kişi / işletme bilgileri
 function ilkAcilis(){
   sayfaAc(`<div class="hosgeldin"><img src="icon.svg" alt=""><h2>Hoş geldiniz</h2>
       <div class="kucuk">Fatura ve ekstrelerin üstünde bu bilgiler yazar.<br>Sonra Diğer → İşletme bilgileri'nden değiştirebilirsiniz.</div></div>
-    ${firmaAlanlari(db.firma || {})}
-    <button class="btn tam" onclick="firmaKaydet(true)">Kaydet ve başla</button>
-    <button class="baglanti" style="display:block;margin:12px auto 0" onclick="db.ilkGec=true;kaydet();sayfaKapat()">Şimdilik geç</button>`);
+    <div class="sik">${firmaAlanlari(db.firma || {})}</div>
+    <div class="alt-cubuk kaydet-cubuk"><button class="baglanti" onclick="db.ilkGec=true;kaydet();sayfaKapat()">Şimdilik geç</button><button class="btn" onclick="firmaKaydet(true)">Kaydet ve başla</button></div>`);
   setTimeout(() => $('f_fad')?.focus(), 80);
 }
 async function yedekAl(){
