@@ -134,6 +134,18 @@ nav.alt button.aktif b{filter:none;opacity:1}
 .ekle-baslik .kucuk{font-weight:500;font-size:12px}
 .ekle-kart input{padding:8px 10px;font-size:16px}
 .ekle-kart .barkod-d{width:44px}
+.ad-kutu{position:relative;flex:1;min-width:0}
+.ad-kutu input{width:100%}
+.oneri{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1.5px solid var(--ana);border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.18);max-height:min(46vh,320px);overflow-y:auto;z-index:8;display:none}
+.oneri.acik{display:block}
+.oneri-s{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #eef2f4;cursor:pointer}
+.oneri-s:last-child{border-bottom:0}
+.oneri-s:active,.oneri-s.sec{background:#e6f4f2}
+.oneri-s .avatar{width:34px;height:34px;font-size:16px}
+.oneri-s .o-ad{flex:1;min-width:0;font-weight:600;font-size:14.5px}
+.oneri-s .o-ad small{display:block;font-weight:400;color:var(--soluk);font-size:12px}
+.oneri-s .o-fiyat{font-weight:600;font-size:13.5px;white-space:nowrap}
+.oneri-bos{padding:10px 12px;color:var(--soluk);font-size:13.5px}
 .ekle-uc{display:grid;grid-template-columns:1fr 1.25fr auto;gap:6px;align-items:end;margin-top:5px}
 .ekle-uc label{margin:0 0 2px;font-size:11.5px}
 .ekle-uc input{text-align:right}
@@ -1033,7 +1045,7 @@ function faturaForm(tip, hid, cariId){
     <div id="urunPanel" style="display:${cid ? 'block' : 'none'}">
       <div class="ekle-kart" id="ekleKart">
         <div class="ekle-baslik"><span id="ekleBaslik">Ürün ekle</span><span class="kucuk" id="u_bilgi"></span></div>
-        <div class="ad-satir"><input id="u_ad" list="stokListe" placeholder="Ürün adı (yaz veya seç)" autocomplete="off" onchange="urunSecildi()"><button class="barkod-d" onclick="barkodAc('fatura')" aria-label="Barkod okut">📷</button></div>
+        <div class="ad-satir"><div class="ad-kutu"><input id="u_ad" placeholder="Ürün adı yazın ya da dokunun" autocomplete="off" autocorrect="off" spellcheck="false" onclick="oneriAc()" ondblclick="oneriAc(true)" oninput="oneriAc()" onkeydown="oneriTus(event)" onblur="setTimeout(oneriKapat,180)" onchange="urunSecildi()"><div class="oneri" id="oneri"></div></div><button class="barkod-d" onclick="barkodAc('fatura')" aria-label="Barkod okut">📷</button></div>
         <div class="ekle-uc">
           <div><label>Miktar <span id="u_birim"></span></label><input id="u_mik" inputmode="decimal" value="1" placeholder="0" onfocus="sayiOdak(this)" onblur="sayiBirak(this)" oninput="urunTutar()"></div>
           <div><label>Birim fiyat (₺)</label><input id="u_fiyat" inputmode="decimal" placeholder="0,00" oninput="urunTutar()"></div>
@@ -1050,7 +1062,6 @@ function faturaForm(tip, hid, cariId){
       ${fotoAlan()}
       ${h ? `<button class="btn tehlike tam" onclick="hareketSil('${h.id}')">Faturayı sil</button>` : ''}
     </div>
-    <datalist id="stokListe">${[...db.stoklar].sort(trSira).map(s => `<option value="${esc(s.ad)}">`).join('')}</datalist>
     <div class="alt-cubuk"><div><small>Toplam</small><b id="f_toplam">0,00 ₺</b></div><button class="btn" style="background:${t.renk}" onclick="faturaKaydet('${tip}','${hid||''}')">Kaydet</button></div>
   </div>`);
   $('f_cari').onchange = () => {
@@ -1060,6 +1071,29 @@ function faturaForm(tip, hid, cariId){
   };
   kdvCiz(); onizCiz(); fotoListeCiz();
   if (cid && !h) setTimeout(() => $('u_ad')?.focus(), 80);
+}
+// Ürün adı kutusunun altındaki stok listesi (telefonlarda datalist güvenilir çalışmıyor)
+let oneriAcik = false, oneriL = [], oneriI = -1;
+function oneriAc(hepsi){
+  const k = $('oneri'); if (!k) return;
+  const a = hepsi ? '' : deger('u_ad').trim().toLocaleLowerCase('tr');
+  oneriL = db.stoklar.filter(s => !a || s.ad.toLocaleLowerCase('tr').includes(a) || (s.barkod || '') === a)
+    .sort((x, y) => (a && x.ad.toLocaleLowerCase('tr').startsWith(a) ? 0 : 1) - (a && y.ad.toLocaleLowerCase('tr').startsWith(a) ? 0 : 1) || trSira(x, y));
+  oneriI = -1;
+  const fiyat = s => TL(fTip === 'alis' ? s.alis : s.satis);
+  k.innerHTML = !db.stoklar.length ? `<div class="oneri-bos">Stokta ürün yok. Adını yazıp ekleyin; kaydederken stok kartı açılması sorulur.</div>`
+    : oneriL.length ? oneriL.map((s, i) => `<div class="oneri-s" onpointerdown="event.preventDefault()" onclick="oneriSec(${i})">${avatar(s.resim, s.ad, true)}<div class="o-ad">${esc(s.ad)}<small>Stokta ${sayiYaz(stokMiktar(s.id)) || 0} ${esc(s.birim)}</small></div><div class="o-fiyat">${fiyat(s)}</div></div>`).join('')
+    : `<div class="oneri-bos">"${esc(deger('u_ad').trim())}" stokta yok · yine de eklenebilir.</div>`;
+  k.classList.add('acik'); oneriAcik = true; fotoDoldur(k);
+}
+function oneriKapat(){ $('oneri')?.classList.remove('acik'); oneriAcik = false; }
+function oneriSec(i){ const s = oneriL[i]; if (!s) return; $('u_ad').value = s.ad; oneriKapat(); urunSecildi(); }
+function oneriTus(e){
+  if (!oneriAcik || !oneriL.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); oneriI = (oneriI + (e.key === 'ArrowDown' ? 1 : -1) + oneriL.length) % oneriL.length;
+    [...$('oneri').children].forEach((x, j) => x.classList.toggle('sec', j === oneriI)); $('oneri').children[oneriI]?.scrollIntoView({block:'nearest'}); }
+  else if (e.key === 'Enter'){ e.preventDefault(); oneriSec(oneriI >= 0 ? oneriI : 0); }
+  else if (e.key === 'Escape') oneriKapat();
 }
 function urunSecildi(){
   const ad = deger('u_ad').trim(), s = stokAdla(ad);
@@ -1251,7 +1285,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.12<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.13<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;
