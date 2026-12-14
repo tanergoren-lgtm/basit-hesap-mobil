@@ -197,6 +197,9 @@ textarea:focus{outline:2px solid var(--ana);border-color:transparent}
 .sik textarea{padding:9px 11px;min-height:44px}
 .sik .cipler{margin:0}
 .sik .resim-alan{margin-top:2px}
+.btn.yz{background:linear-gradient(135deg,#7c4dff,#2b8a9e);color:#fff;margin-top:8px;padding:10px}
+.btn.yz:disabled{opacity:.7}
+.yz-not{font-size:12.5px;color:#6b5a00;background:#fff6d6;border-radius:10px;padding:6px 10px;margin-top:6px}
 .devir-satir{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .kaydet-cubuk{margin-top:14px}
 .kaydet-cubuk .btn{flex:1}
@@ -493,10 +496,11 @@ function resimCiz(){
   const k = $('resimKutu'); if (!k) return;
   k.innerHTML = rf ? `<img data-foto="${rf}" alt="" onclick="fotoBuyut('${rf}')">` : (rfTur === 'logo' ? '🏪' : rfTur === 'yuvarlak' ? '👤' : '📦');
   $('resimSil').style.display = rf ? '' : 'none'; fotoDoldur(k);
+  const y = $('yzDugme'); if (y) y.style.display = rf && YZ_ADRES ? '' : 'none';
 }
 async function resimEkle(input){
   const d = input.files[0]; input.value = ''; if (!d || !$('resimKutu')) return;
-  try { const veri = await fotoKucult(d, 800), id = 'r' + yeniId(); await fotoIs('readwrite', s => s.put(veri, id)); fotoBellek.set(id, veri); rf = id; resimCiz(); }
+  try { const veri = await fotoKucult(d, 800), id = 'r' + yeniId(); await fotoIs('readwrite', s => s.put(veri, id)); fotoBellek.set(id, veri); rf = id; resimCiz(); if ($('yzDugme') && YZ_ADRES && !deger('f_ad').trim()) yzDoldur(); }
   catch(e){ uyari('Bu resim eklenemedi. Başka bir resim deneyin.', 'Resim eklenemedi'); }
 }
 // Liste ve ekranlardaki küçük resim; yoksa baş harfler (cari) ya da kutu (ürün)
@@ -1366,24 +1370,47 @@ function stokForm(sid, yeniBarkod){
   const s = sid ? stokBul(sid) : null;
   sayfaAc(`${sayfaUst(s ? 'Ürünü düzenle' : 'Yeni ürün')}<div class="sik">
     ${resimAlan('Ürün resmi', '')}
+    <button class="btn yz tam" id="yzDugme" style="display:none" onclick="yzDoldur()">✨ Fotoğraftan doldur</button><div id="yzNot"></div>
     <label>Ürün adı</label><input id="f_ad" value="${esc(s?.ad)}" placeholder="Örn. OSB 11 mm">
     <label>Barkod · isteğe bağlı</label><div class="ad-satir"><input id="f_barkod" inputmode="numeric" value="${esc(s?.barkod || yeniBarkod || '')}" placeholder="Okutun ya da yazın"><button class="barkod-d" onclick="barkodAc('stok')" aria-label="Barkod okut">📷</button></div>
     <label>Birim</label><select id="f_birim">${BIRIMLER.map(b => `<option ${(s?.birim||'Adet')===b?'selected':''}>${b}</option>`).join('')}</select>
     <div class="iki"><div><label>Alış fiyatı (₺)</label><input id="f_alis" inputmode="decimal" value="${sayiYaz(s?.alis)}" placeholder="0,00"></div>
     <div><label>Satış fiyatı (₺)</label><input id="f_satis" inputmode="decimal" value="${sayiYaz(s?.satis)}" placeholder="0,00"></div></div>
     <label>Açılış miktarı (eldeki stok)</label><input id="f_acilis" inputmode="decimal" value="${sayiYaz(s?.acilis)}" placeholder="0">
+    <label>Özellikler · isteğe bağlı</label><textarea id="f_ozellik" rows="2" placeholder="Ölçü, renk, malzeme…">${esc(s?.ozellik || '')}</textarea>
     ${s ? `<div class="kucuk" style="margin-top:8px">Şu anki stok: <b>${sayiYaz(stokMiktar(s.id)) || 0} ${esc(s.birim)}</b></div>` : ''}
     ${s ? `<button class="btn tehlike tam" onclick="stokSil('${s.id}')">Ürünü sil</button>` : ''}</div>
     <div class="alt-cubuk kaydet-cubuk"><button class="btn" onclick="stokKaydet('${sid||''}')">Kaydet</button></div>`);
   rf = s?.resim || null; resimCiz();
   setTimeout(() => !s && $('f_ad')?.focus(), 60);
 }
+// Fotoğraftan ürün bilgisi (yapay zekâ, aracı sunucu üzerinden; anahtar uygulamada yok)
+const YZ_ADRES = localStorage.getItem('basit-hesap-yz') || '';
+async function yzDoldur(){
+  const d = $('yzDugme'), not = $('yzNot'); if (!rf || !d || d.disabled) return;
+  if (!navigator.onLine) return uyari('Bu özellik için internet gerekli.', 'İnternet yok');
+  d.disabled = true; d.textContent = '✨ Fotoğraf inceleniyor…'; not.innerHTML = '';
+  try {
+    const resim = await fotoAl(rf);
+    const y = await fetch(YZ_ADRES, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({resim})});
+    const v = await y.json().catch(() => ({}));
+    if (!y.ok || v.hata) throw new Error(v.hata || 'Cevap alınamadı');
+    if (!$('f_ad')) return;
+    const ad = $('f_ad'), oz = $('f_ozellik'), bk = $('f_barkod');
+    if (v.ad && (!ad.value.trim() || await sor(`"${v.ad}" yazılsın mı?`, {baslik:'Ürün adı değişsin mi?', evet:'Evet, yaz'}))) ad.value = v.ad;
+    if (v.birim) $('f_birim').value = v.birim;
+    if (v.ozellik && !oz.value.trim()) oz.value = v.ozellik;
+    if (v.barkod && !bk.value.trim()) bk.value = v.barkod;
+    not.innerHTML = `<div class="yz-not">✨ Yapay zekâ doldurdu${v.emin ? '' : ' (emin değil)'}. Kaydetmeden önce kontrol edin; fiyatları siz yazın.</div>`;
+  } catch(e){ uyari((e.message || 'Bir sorun oldu') + '. Bilgileri elle yazabilirsiniz.', 'Doldurulamadı'); }
+  finally { if ($('yzDugme')){ d.disabled = false; d.textContent = '✨ Fotoğraftan doldur'; } }
+}
 async function stokKaydet(sid){
   const ad = deger('f_ad').trim(); if (!ad) return uyari('Ürün adını yazın.');
   const ayni = stokAdla(ad); if (ayni && ayni.id !== sid) return uyari(`"${ayni.ad}" adında ürün zaten var.`, 'Aynı adda ürün');
   const barkod = deger('f_barkod').trim(), bAyni = barkod && stokBarkod(barkod);
   if (bAyni && bAyni.id !== sid) return uyari(`Bu barkod "${bAyni.ad}" ürününde kayıtlı.`, 'Aynı barkod');
-  const v = {ad, birim:deger('f_birim'), alis:sayi(deger('f_alis')), satis:sayi(deger('f_satis')), acilis:sayi(deger('f_acilis')), resim:rf, barkod};
+  const v = {ad, birim:deger('f_birim'), alis:sayi(deger('f_alis')), satis:sayi(deger('f_satis')), acilis:sayi(deger('f_acilis')), resim:rf, barkod, ozellik:deger('f_ozellik').trim()};
   if (sid) Object.assign(stokBul(sid), v); else db.stoklar.push({id:yeniId(), ...v});
   kaydet(); fotoTemizle(); await basarili(); sayfaKapat();
 }
@@ -1437,7 +1464,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.16<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.17<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;
