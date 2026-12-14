@@ -1,5 +1,5 @@
 // Basit Hesap — çevrimdışı çalışma için önbellek (önce ağ, yoksa önbellek)
-const ONBELLEK = 'basit-hesap-0.15';
+const ONBELLEK = 'basit-hesap-0.16';
 const OKUYUCU_ONB = 'basit-hesap-okuyucu';   // barkod okuyucu (cdn/fastly.jsdelivr.net): sürümler arasında silinmez
 const DOSYALAR = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(ONBELLEK).then(c => c.addAll(DOSYALAR))); self.skipWaiting(); });

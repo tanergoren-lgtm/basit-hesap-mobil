@@ -246,6 +246,24 @@ textarea:focus{outline:2px solid var(--ana);border-color:transparent}
 .kdv-kart .cipler{margin:8px 0 0}
 .kdv-kart label{margin-top:10px}
 .kdv-bas{font-weight:700;font-size:14px}
+#kilit{position:fixed;inset:0;z-index:55;background:linear-gradient(165deg,#ffffff 0%,#e3f2f0 100%);display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;user-select:none;-webkit-user-select:none}
+#kilit.goster{display:flex}
+body:has(#kilit.goster) #modal,body:has(#kilit.goster) #basari{z-index:60}
+.k-ikon{width:56px;height:56px;border-radius:15px;margin-bottom:8px}
+.k-yazi{font-size:18px;font-weight:700;margin-bottom:4px;text-align:center}
+.k-alt{font-size:13px;color:var(--soluk);min-height:18px;margin-bottom:14px;text-align:center}
+.k-alt.hata{color:var(--kirmizi);font-weight:600}
+.k-nokta{display:flex;gap:16px;margin-bottom:26px}
+.k-nokta i{width:15px;height:15px;border-radius:50%;border:2px solid var(--ana);transition:background .12s}
+.k-nokta i.dolu{background:var(--ana)}
+.k-nokta.salla{animation:salla .4s}
+@keyframes salla{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.k-tus{display:grid;grid-template-columns:repeat(3,76px);gap:14px 22px}
+.k-tus button{width:76px;height:76px;border-radius:50%;border:0;background:#fff;font-size:28px;font-weight:500;color:var(--yazi);box-shadow:0 2px 8px rgba(15,23,42,.08);font-family:inherit;cursor:pointer}
+.k-tus button:active{background:#d7efec}
+.k-tus button.bos{background:transparent;box-shadow:none;font-size:15px;color:var(--ana);font-weight:600}
+.k-tus button:disabled{opacity:.35}
+.k-baglanti{margin-top:18px;display:flex;gap:18px}
 #acilis{position:fixed;inset:0;z-index:50;background:linear-gradient(165deg,#ffffff 0%,#e3f2f0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:opacity .45s ease}
 #acilis.git{opacity:0;pointer-events:none}
 #acilis img{width:96px;height:96px;border-radius:24px;box-shadow:0 14px 34px rgba(15,118,110,.28);animation:zipla .55s cubic-bezier(.2,1.4,.4,1)}
@@ -285,6 +303,7 @@ textarea:focus{outline:2px solid var(--ana);border-color:transparent}
 </style>
 </head>
 <body>
+<div id="kilit" role="dialog" aria-label="Uygulama kilidi"></div>
 <div id="acilis" aria-hidden="true"><img src="icon.svg" alt=""><div class="a-ad">Basit Hesap</div><div class="a-imza">Geliştiren <b>Taner Gören</b></div></div>
 <div id="app"></div>
 <div id="sayfa"></div>
@@ -600,6 +619,117 @@ function barkodBulundu(kod){
   durum(`✓ ${s.ad} · ${sayiYaz(fk[i].miktar)} ${s.birim}`, true);
 }
 
+// ---------- Uygulama kilidi (PIN) ----------
+// PIN bu telefonda ayrı anahtarda, yalnız özeti (SHA-256 + tuz) saklanır; yedeğe girmez. Kilit meraklı göze karşıdır,
+// kayıtları şifrelemez. Telefon destekliyorsa yüz / parmak izi (telefonun kendi kilidi) ile de açılır ve PIN sıfırlanır.
+const KILIT = 'basit-hesap-kilit';
+const kilitAyar = () => { try { return JSON.parse(localStorage.getItem(KILIT) || 'null'); } catch(e){ return null; } };
+const kilitYaz = k => k ? localStorage.setItem(KILIT, JSON.stringify(k)) : localStorage.removeItem(KILIT);
+async function pinOzet(pin, tuz){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tuz + ':' + pin));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64c = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rastgele = n => crypto.getRandomValues(new Uint8Array(n));
+async function cihazKilidiVar(){
+  try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ return false; }
+}
+async function cihazKaydet(){
+  const c = await navigator.credentials.create({publicKey:{challenge:rastgele(32), rp:{name:'Basit Hesap'},
+    user:{id:rastgele(16), name:'basit-hesap', displayName:'Basit Hesap'},
+    pubKeyCredParams:[{type:'public-key', alg:-7}, {type:'public-key', alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required', residentKey:'discouraged'}, timeout:60000}});
+  return b64(c.rawId);
+}
+async function cihazDogrula(){
+  const k = kilitAyar(); if (!k?.cihaz) return false;
+  try { await navigator.credentials.get({publicKey:{challenge:rastgele(32), allowCredentials:[{type:'public-key', id:b64c(k.cihaz)}], userVerification:'required', timeout:60000}}); return true; }
+  catch(e){ return false; }
+}
+let kMod = '', kGiris = '', kIlk = '', kHata = 0, kBekle = 0, kBitti = null, kilitli = false;
+function kilitCiz(){
+  const k = kilitAyar(), el = $('kilit');
+  const baslik = {ac:'Basit Hesap kilitli', yeni:'Yeni PIN belirleyin', tekrar:'PIN\'i tekrar girin', eski:'Şu anki PIN\'i girin'}[kMod];
+  const alt = kBekle > Date.now() ? `Çok fazla hatalı deneme. ${Math.ceil((kBekle - Date.now())/1000)} sn bekleyin.`
+    : {ac:'4 haneli PIN', yeni:'4 rakam seçin', tekrar:'Aynı 4 rakam', eski:'Kilidi değiştirmek için'}[kMod];
+  const tus = n => `<button onclick="kilitTus('${n}')" ${kBekle > Date.now() ? 'disabled' : ''}>${n}</button>`;
+  el.innerHTML = `<img class="k-ikon" src="icon.svg" alt=""><div class="k-yazi">${baslik}</div><div class="k-alt" id="kAlt">${alt}</div>
+    <div class="k-nokta" id="kNokta">${[0,1,2,3].map(i => `<i class="${i < kGiris.length ? 'dolu' : ''}"></i>`).join('')}</div>
+    <div class="k-tus">${[1,2,3,4,5,6,7,8,9].map(tus).join('')}
+      ${kMod === 'ac' && k?.cihaz ? `<button class="bos" onclick="kilitCihazla()" aria-label="Yüz ya da parmak izi">👤</button>` : kMod === 'ac' ? '<span></span>' : `<button class="bos" onclick="kilitVazgec()">Vazgeç</button>`}
+      ${tus(0)}<button class="bos" onclick="kilitTus('sil')" aria-label="Sil">⌫</button></div>
+    ${kMod === 'ac' ? `<div class="k-baglanti"><button class="baglanti" onclick="pinUnuttum()">PIN'i unuttum</button></div>` : ''}`;
+  el.classList.add('goster');
+}
+function kilitGoster(mod, bitti){ kMod = mod; kGiris = ''; kBitti = bitti || null; kilitli = mod === 'ac'; kilitCiz();
+  if (mod === 'ac' && kilitAyar()?.cihaz && !kilitGoster.otomatikDenendi){ kilitGoster.otomatikDenendi = true; setTimeout(kilitCihazla, 350); } }
+function kilitGizle(){ $('kilit').classList.remove('goster'); $('kilit').innerHTML = ''; kilitli = false; }
+function kilitVazgec(){ kilitGizle(); kBitti?.(false); }
+async function kilitCihazla(){ if (await cihazDogrula()){ kHata = 0; kilitGizle(); kBitti?.(true); } }
+function kilitSalla(m){ const n = $('kNokta'), a = $('kAlt'); if (a){ a.textContent = m; a.className = 'k-alt hata'; } n?.classList.add('salla'); if (navigator.vibrate) navigator.vibrate(120); setTimeout(() => { kGiris = ''; n?.classList.remove('salla'); [...(n?.children||[])].forEach(i => i.className = ''); }, 420); }
+async function kilitTus(t){
+  if (kBekle > Date.now()) return;
+  if (t === 'sil'){ kGiris = kGiris.slice(0, -1); } else if (kGiris.length < 4) kGiris += t;
+  [...$('kNokta').children].forEach((i, j) => i.className = j < kGiris.length ? 'dolu' : '');
+  if (kGiris.length < 4) return;
+  const g = kGiris, k = kilitAyar();
+  if (kMod === 'ac' || kMod === 'eski'){
+    if (k && await pinOzet(g, k.tuz) === k.ozet){ kHata = 0; kilitGizle(); kBitti?.(true); return; }
+    kHata++;
+    if (kHata >= 5){ kBekle = Date.now() + 30000; kHata = 0; kilitCiz(); const t = setInterval(() => { if (!$('kilit').classList.contains('goster')) return clearInterval(t); kilitCiz(); if (kBekle <= Date.now()) clearInterval(t); }, 1000); return; }
+    return kilitSalla(`Yanlış PIN (${5 - kHata} hak kaldı)`);
+  }
+  if (kMod === 'yeni'){ kIlk = g; kMod = 'tekrar'; kGiris = ''; setTimeout(kilitCiz, 150); return; }
+  if (kMod === 'tekrar'){
+    if (g !== kIlk){ kMod = 'yeni'; kilitSalla('PIN\'ler aynı değil, baştan girin'); setTimeout(kilitCiz, 450); return; }
+    const tuz = b64(rastgele(16)), eski = kilitAyar();
+    kilitYaz({tuz, ozet: await pinOzet(g, tuz), sure: eski?.sure ?? 1, cihaz: eski?.cihaz || null});
+    kilitGizle(); kBitti?.(true);
+  }
+}
+async function pinUnuttum(){
+  const k = kilitAyar();
+  if (k?.cihaz){
+    if (await cihazDogrula()){ kilitGizle(); bildir('Telefon kilidiyle doğrulandı'); kilitGoster('yeni', ok => { kilitli = false; if (ok) basarili('Yeni PIN kaydedildi'); else kilitGoster('ac'); }); }
+    return;
+  }
+  await uyari('PIN telefonun kilidine bağlanmadığı için sıfırlanamıyor. Hatırlamaya çalışın; 5 yanlış denemeden sonra 30 sn beklenir.\n\nKilit kayıtlarınızı şifrelemez; kayıtlar silinmez.', 'PIN sıfırlanamıyor');
+}
+// Arka planda kalınca kilitlenir (seçilen süreden sonra)
+let gizlenme = 0;
+document.addEventListener('visibilitychange', () => {
+  const k = kilitAyar(); if (!k) return;
+  if (document.hidden){ gizlenme = Date.now(); return; }
+  if (!kilitli && gizlenme && Date.now() - gizlenme >= (k.sure ?? 1) * 60000){ kilitGoster.otomatikDenendi = false; kilitGoster('ac'); }
+});
+// Diğer ekranındaki kart ve işlemleri
+async function kilitAc(){
+  kilitGoster('yeni', async ok => {
+    if (!ok) return;
+    ciz(); await basarili('Kilit açıldı');
+    if (await cihazKilidiVar() && await sor('Kilidi telefonunuzun yüz / parmak izi kilidiyle de açabilir, PIN\'i unutursanız onunla sıfırlayabilirsiniz.', {baslik:'Yüz / parmak izi', evet:'Evet, bağla', hayir:'Şimdi değil', ikon:'👤'})) kilitCihazBagla();
+  });
+}
+async function kilitCihazBagla(){
+  try { const id = await cihazKaydet(); kilitYaz({...kilitAyar(), cihaz:id}); ciz(); bildir('Telefon kilidine bağlandı'); }
+  catch(e){ uyari('Telefonun kilidine bağlanamadı. PIN ile kullanmaya devam edebilirsiniz.', 'Bağlanamadı'); }
+}
+function kilitKapat(){ kilitGoster('eski', ok => { if (!ok) return; kilitYaz(null); ciz(); bildir('Kilit kapatıldı'); }); }
+function pinDegistir(){ kilitGoster('eski', ok => { if (ok) kilitGoster('yeni', ok2 => { if (ok2) basarili('Yeni PIN kaydedildi'); }); }); }
+function kilitSure(dk){ kilitYaz({...kilitAyar(), sure:dk}); ciz(); }
+function kilitKart(){
+  const k = kilitAyar();
+  return `<div class="kart"><b>🔒 Uygulama kilidi</b>
+    <div class="kucuk" style="margin:4px 0 8px">Açıkken program açılışta ve arka planda kaldıktan sonra 4 haneli PIN sorar.</div>
+    <div class="cipler" style="margin:0"><button class="cip ${k ? '' : 'aktif'}" onclick="${k ? 'kilitKapat()' : ''}">Kapalı</button><button class="cip ${k ? 'aktif' : ''}" onclick="${k ? '' : 'kilitAc()'}">Açık</button></div>
+    ${k ? `<div class="kucuk" style="margin:10px 0 6px">Arka planda kaldıktan kaç dakika sonra kilitlensin?</div>
+      <div class="cipler" style="margin:0">${[1,5,15].map(d => `<button class="cip ${(k.sure ?? 1) === d ? 'aktif' : ''}" onclick="kilitSure(${d})">${d} dk</button>`).join('')}</div>
+      <button class="btn ikincil tam" onclick="pinDegistir()">PIN'i değiştir</button>
+      ${k.cihaz ? `<div class="kucuk" style="margin-top:8px">👤 Yüz / parmak izi ile açma bağlı.</div>` : `<button class="btn ikincil tam" id="cihazBagla" style="display:none" onclick="kilitCihazBagla()">👤 Yüz / parmak izi ile açmayı bağla</button>`}` : ''}
+  </div>`;
+}
+
 // ---------- Ekran geçişleri ----------
 let ekran = 'ana', param = null, sayfaAcik = false, sonra = null, acikH = null, donusY = null;
 function git(e, p){ ekran = e; param = p ?? null; acikH = null; history.pushState({e, p:param}, ''); ciz(); window.scrollTo(0,0); }
@@ -664,6 +794,7 @@ const EKRANLAR = {ana:anaEkran, cariler:carilerEkran, cari:cariEkran, stoklar:st
 const NAV = [['ana','🏠','Ana'],['cariler','👥','Cariler'],['stoklar','📦','Stok'],['hareketler','📋','Hareketler'],['diger','⚙️','Diğer']];
 function ciz(){
   $('app').innerHTML = dosyaUyarisi() + (EKRANLAR[ekran] || anaEkran)(param); fotoDoldur($('app'));
+  if ($('cihazBagla')) cihazKilidiVar().then(v => { if (v && $('cihazBagla')) $('cihazBagla').style.display = ''; });
   const etkin = ekran === 'cari' ? 'cariler' : ekran;
   $('nav').innerHTML = NAV.map(([e,i,a]) => `<button class="${e===etkin?'aktif':''}" onclick="git('${e}')"><b>${i}</b>${a}</button>`).join('');
 }
@@ -1289,6 +1420,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="kasaAcilisForm()">Kasa açılış bakiyesi</button>
   </div>
   ${kdvAyarKart()}
+  ${kilitKart()}
   <div class="kart"><div class="baslik-satir"><b>İşletme bilgileri</b><button class="btn ikincil kucuk-b" onclick="firmaForm()">Düzenle</button></div>
     <div class="kucuk">${db.firma?.ad ? firmaBlok() : 'Fatura ve fişlerin üstünde görünür. Henüz girilmedi.'}</div>
   </div>
@@ -1305,7 +1437,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.15<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.16<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;
@@ -1425,6 +1557,7 @@ ciz(); logoYukle();
 // Açılış karşılaması: ~1,3 sn sonra kaybolur; dokununca hemen geçer.
 (() => { const a = $('acilis'), kapat = () => { a.classList.add('git'); setTimeout(() => a.remove(), 500); };
   a.onclick = kapat; setTimeout(kapat, 1300); })();
+if (kilitAyar()) kilitGoster('ac');
 if (!db.firma?.ad && !db.ilkGec) setTimeout(ilkAcilis, 1250);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 fotoTemizle();
