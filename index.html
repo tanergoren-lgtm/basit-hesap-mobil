@@ -525,8 +525,16 @@ async function fotoPaylas(id){
 }
 
 // ---------- Barkod okuma ----------
-// Kamera: tarayıcının BarcodeDetector'ı (Android Chrome). Olmayan telefonda barkod elle yazılır;
+// Kamera: tarayıcının BarcodeDetector'ı (Android Chrome). Olmayan telefonda (iPhone, Firefox) aynı işi yapan
+// açık kaynak okuyucu (barcode-detector, MIT, ZXing tabanlı) ilk kullanımda internetten yüklenir, sonra önbellekte kalır.
 // Bluetooth barkod okuyucu da elle yazma kutusuna yazar ve Enter gönderir.
+const OKUYUCU = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/es/ponyfill.js/+esm';
+let okuyucuSinif = null;
+async function barkodOkuyucu(){
+  if ('BarcodeDetector' in window) return window.BarcodeDetector;
+  if (!okuyucuSinif) okuyucuSinif = (await import(OKUYUCU)).BarcodeDetector;
+  return okuyucuSinif;
+}
 let bkAcik = false, bkAkis = null, bkZaman = null, bkMod = '', bkSon = {kod:'', t:0};
 async function barkodAc(mod){
   bkMod = mod; bkSon = {kod:'', t:0};
@@ -538,12 +546,15 @@ async function barkodAc(mod){
       <div class="bk-elle"><input id="bkElle" inputmode="numeric" placeholder="ya da barkodu elle yazın" onkeydown="if(event.key==='Enter')barkodElle()"><button class="btn" onclick="barkodElle()">Tamam</button></div></div>`;
   g.classList.add('goster'); bkAcik = true; history.pushState({...(history.state||{}), barkod:1}, '');
   const uy = m => { const u = $('bkUyari'); if (u){ u.textContent = m; u.style.display = m ? '' : 'none'; } };
-  if (!('BarcodeDetector' in window)) return uy('Bu telefonun tarayıcısı kamerayla barkod okuyamıyor. Barkodu aşağıya elle yazın.');
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return uy('Kamera için güvenli bağlantı (https) gerekir. Barkodu aşağıya elle yazın.');
+  let Okuyucu;
+  try { if (!('BarcodeDetector' in window) && !okuyucuSinif) uy('Barkod okuyucu hazırlanıyor…'); Okuyucu = await barkodOkuyucu(); }
+  catch(e){ return uy('Barkod okuyucu yüklenemedi (ilk kullanımda internet gerekir). Barkodu aşağıya elle yazın.'); }
+  if (!bkAcik) return;
   try {
-    const turler = await BarcodeDetector.getSupportedFormats();
+    const turler = await Okuyucu.getSupportedFormats();
     const iste = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code'].filter(t => turler.includes(t));
-    const dedektor = new BarcodeDetector({formats: iste.length ? iste : undefined});
+    const dedektor = new Okuyucu({formats: iste.length ? iste : undefined});
     bkAkis = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
     if (!bkAcik){ barkodDurdur(); return; }
     const v = $('bkVideo'); v.srcObject = bkAkis; await v.play(); uy('');
@@ -1294,7 +1305,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.14<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.15<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;
