@@ -128,17 +128,25 @@ nav.alt button.aktif b{filter:none;opacity:1}
 @keyframes parla{0%{background:#fff3c4}100%{background:#f2f8f7}}
 .bas2{display:grid;grid-template-columns:1.6fr 1fr;gap:8px}
 .bas2 label{margin-top:4px}
-.ekle-kart{background:#fff;border:2px solid var(--ana);border-radius:16px;padding:12px;margin-top:14px;box-shadow:0 4px 14px rgba(15,118,110,.08);scroll-margin-top:12px}
+.ekle-kart{background:#fff;border:2px solid var(--ana);border-radius:14px;padding:8px 10px;margin-top:10px;box-shadow:0 4px 14px rgba(15,118,110,.08);scroll-margin-top:12px}
 .ekle-kart.duzeltiliyor{border-color:var(--turuncu);background:#fffaf2}
-.ekle-baslik{font-weight:700;color:var(--ana);margin-bottom:8px;font-size:15px}
+.ekle-baslik{font-weight:700;color:var(--ana);margin-bottom:5px;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ekle-baslik .kucuk{font-weight:500;font-size:12px}
+.ekle-kart input{padding:8px 10px;font-size:16px}
+.ekle-kart .barkod-d{width:44px}
+.ekle-uc{display:grid;grid-template-columns:1fr 1.25fr auto;gap:6px;align-items:end;margin-top:5px}
+.ekle-uc label{margin:0 0 2px;font-size:11.5px}
+.ekle-uc input{text-align:right}
+.ekle-uc .btn{margin:0;padding:9px 12px;white-space:nowrap}
 .ekle-kart.duzeltiliyor .ekle-baslik{color:var(--turuncu)}
 .ekle-iki{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ekle-iki label{margin:8px 0 4px}
 .ekle-iki input{text-align:right}
-.ekle-alt{display:flex;justify-content:space-between;align-items:center;margin:8px 2px;min-height:20px}
+.ekle-alt{display:flex;justify-content:space-between;align-items:center;margin:3px 2px 0;font-size:13px}
+.ekle-alt:empty{display:none}
 .ekle-dugme{display:flex;gap:8px}
 .ekle-dugme .btn:first-child{flex:1}
-.oniz-baslik{margin:18px 2px 2px;font-weight:700;letter-spacing:.3px}
+.oniz-baslik{margin:10px 2px 2px;font-weight:700;letter-spacing:.3px}
 .kagit.canli{margin-top:6px}
 .c-sat{display:flex;justify-content:space-between;gap:8px;padding:8px 6px;border-bottom:1px dashed #e5e7eb;cursor:pointer;border-radius:6px}
 .c-sat.duz{background:#fff4e5;outline:2px solid var(--turuncu)}
@@ -1024,14 +1032,14 @@ function faturaForm(tip, hid, cariId){
     <div id="cariIpucu" class="bos" style="display:${cid ? 'none' : 'block'}">Önce cariyi seçin, sonra ürün ekleyin.</div>
     <div id="urunPanel" style="display:${cid ? 'block' : 'none'}">
       <div class="ekle-kart" id="ekleKart">
-        <div class="ekle-baslik" id="ekleBaslik">Ürün ekle</div>
+        <div class="ekle-baslik"><span id="ekleBaslik">Ürün ekle</span><span class="kucuk" id="u_bilgi"></span></div>
         <div class="ad-satir"><input id="u_ad" list="stokListe" placeholder="Ürün adı (yaz veya seç)" autocomplete="off" onchange="urunSecildi()"><button class="barkod-d" onclick="barkodAc('fatura')" aria-label="Barkod okut">📷</button></div>
-        <div class="ekle-iki">
-          <div><label>Miktar <span id="u_birim"></span></label><input id="u_mik" inputmode="decimal" value="1" oninput="urunTutar()"></div>
+        <div class="ekle-uc">
+          <div><label>Miktar <span id="u_birim"></span></label><input id="u_mik" inputmode="decimal" value="1" placeholder="0" onfocus="sayiOdak(this)" onblur="sayiBirak(this)" oninput="urunTutar()"></div>
           <div><label>Birim fiyat (₺)</label><input id="u_fiyat" inputmode="decimal" placeholder="0,00" oninput="urunTutar()"></div>
+          <button class="btn" id="u_ekle" style="background:${t.renk}" onclick="urunEkle()">+ Ekle</button>
         </div>
-        <div class="ekle-alt"><span class="kucuk" id="u_bilgi"></span><b id="u_tutar"></b></div>
-        <div class="ekle-dugme"><button class="btn" id="u_ekle" style="background:${t.renk}" onclick="urunEkle()">+ Ekle</button><button class="btn ikincil" id="u_vaz" style="display:none" onclick="urunPanelSifirla()">Vazgeç</button></div>
+        <div class="ekle-alt"><button class="baglanti" id="u_vaz" style="display:none" onclick="urunPanelSifirla()">Vazgeç</button><b id="u_tutar" style="margin-left:auto"></b></div>
       </div>
       ${kdvGoster ? '<div class="kdv-kart" id="kdvAlan"></div>' : ''}
       <div class="kucuk oniz-baslik">ÖNİZLEME · düzeltmek için satıra dokunun</div>
@@ -1059,13 +1067,16 @@ function urunSecildi(){
     if (fDuz < 0 || !deger('u_fiyat')) $('u_fiyat').value = sayiYaz(fTip === 'alis' ? s.alis : s.satis);
     $('u_birim').textContent = `(${s.birim})`;
     $('u_bilgi').textContent = `Stokta: ${sayiYaz(stokMiktar(s.id)) || 0} ${s.birim}`;
-    setTimeout(() => { $('u_mik').focus(); $('u_mik').select(); }, 30);
+    setTimeout(() => $('u_mik').focus(), 30);
   } else {
     $('u_birim').textContent = '';
     $('u_bilgi').textContent = ad ? 'Stokta kartı yok · kaydederken sorulur' : '';
   }
   urunTutar();
 }
+// Miktar kutusuna dokununca eski sayı silinir (yazılan "2" "21" olmasın); boş bırakılırsa eski sayı geri gelir.
+function sayiOdak(i){ i.dataset.eski = i.value; i.value = ''; urunTutar(); }
+function sayiBirak(i){ if (!i.value.trim() && i.dataset.eski) i.value = i.dataset.eski; urunTutar(); }
 function urunTutar(){ const t = sayi(deger('u_mik')) * sayi(deger('u_fiyat')); $('u_tutar').textContent = t ? TL(t) : ''; }
 async function urunEkle(){
   const ad = deger('u_ad').trim(), miktar = sayi(deger('u_mik')), fiyat = sayi(deger('u_fiyat'));
@@ -1113,9 +1124,8 @@ function onizCiz(yeni){
   if (!$('canliOniz')) return;
   const c = cariBul(deger('f_cari')), top = fk.reduce((t,k) => t + k.miktar*k.fiyat, 0);
   const belge = deger('f_belge').trim(), acik = deger('f_acik').trim(), t = kdvHesap(top, fKdv);
-  $('canliOniz').innerHTML = `<div class="kagit canli">${kagitBas()}
-    <div class="k-baslik"><div class="k-tur">${fTip === 'satis' ? 'SATIŞ FATURASI' : 'ALIŞ FATURASI'}</div><div class="k-bilgi">Tarih: ${tarihTR(deger('f_tarih'))}${belge ? '<br>Belge: '+esc(belge) : ''}</div></div>
-    <div class="k-sayin"><span class="kucuk">Sayın</span><br>${cariBlok(c)}</div>
+  // Formdaki önizleme yalnız ürün tablosu ve toplam; işletme, cari ve başlık yalnız çıktıda görünür.
+  $('canliOniz').innerHTML = `<div class="kagit canli">
     ${fk.length ? `<table class="k-tablo c-tablo"><thead><tr><th>Ürün</th><th class="r">Miktar</th><th class="r">Fiyat</th><th class="r">Tutar</th><th></th></tr></thead><tbody>
       ${fk.map((k,i) => `<tr class="${i === fDuz ? 'duz' : ''} ${i === yeni ? 'yeni' : ''}" onclick="kalemDuzelt(${i})">
         <td>${esc(k.ad)}</td><td class="r">${sayiYaz(k.miktar)} ${esc(k.birim||'')}</td><td class="r">${TL(k.fiyat)}</td><td class="r">${TL(k.miktar*k.fiyat)}</td>
@@ -1241,7 +1251,7 @@ function digerEkran(){
     <button class="btn ikincil tam" onclick="ornekYukle()">Örnek verilerle dene</button>
     <button class="btn tehlike tam" onclick="hepsiniSil()">Tüm verileri sil</button>
   </div>
-  <div class="imza">Basit Hesap · sürüm 0.11<br>Geliştiren: Taner Gören</div>`;
+  <div class="imza">Basit Hesap · sürüm 0.12<br>Geliştiren: Taner Gören</div>`;
 }
 function kdvAyarKart(){
   const a = db.ayar || {}, o = a.kdvOran ?? 20;

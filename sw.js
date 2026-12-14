@@ -1,5 +1,5 @@
 // Basit Hesap — çevrimdışı çalışma için önbellek (önce ağ, yoksa önbellek)
-const ONBELLEK = 'basit-hesap-0.11';
+const ONBELLEK = 'basit-hesap-0.12';
 const DOSYALAR = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(ONBELLEK).then(c => c.addAll(DOSYALAR))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
